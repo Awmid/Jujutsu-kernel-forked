@@ -1130,6 +1130,25 @@ int disp_ccorr_set_user_color(void *cmdq, int r, int g, int b, int sat)
 	int ret = 0;
 
 	mutex_lock(&g_gamma_global_lock);
+	/*
+	 * The panel coef table is normally allocated by the display HAL's first
+	 * SET_CCORR ioctl. On ROMs whose HAL never sends one it stays NULL and
+	 * disp_ccorr_write_coef_reg() fails with -EFAULT, which made every
+	 * mtk_kcal write fail. Seed an identity table so we can work without it.
+	 * (A later SET_CCORR just replaces and frees this one.)
+	 */
+	if (g_disp_ccorr_coef[DISP_CCORR0] == NULL) {
+		struct DISP_CCORR_COEF_T *def =
+			kzalloc(sizeof(struct DISP_CCORR_COEF_T), GFP_KERNEL);
+
+		if (def) {
+			def->hw_id = DISP_CCORR0;
+			def->coef[0][0] = 1024;
+			def->coef[1][1] = 1024;
+			def->coef[2][2] = 1024;
+			g_disp_ccorr_coef[DISP_CCORR0] = def;
+		}
+	}
 	r = CCORR_CLIP(r, g_user_min, RGB_GAIN_MAX);
 	g = CCORR_CLIP(g, g_user_min, RGB_GAIN_MAX);
 	b = CCORR_CLIP(b, g_user_min, RGB_GAIN_MAX);
